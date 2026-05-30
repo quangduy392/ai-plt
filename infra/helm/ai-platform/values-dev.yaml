@@ -1,0 +1,61 @@
+# Development environment overrides
+# Single replicas, debug enabled, relaxed resources
+
+api:
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 1
+  env:
+    APP_ENV: development
+    APP_DEBUG: "true"
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+frontend:
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 1
+  env:
+    NEXT_PUBLIC_API_URL: https://dev.ai.tekverse.vn
+    API_INTERNAL_URL: http://api:8000
+    NODE_ENV: development
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+vllm:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  hosts:
+    api:
+      host: dev-api.ai.tekverse.vn
+      paths:
+        - path: /
+          pathType: Prefix
+    frontend:
+      host: dev.ai.tekverse.vn
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+monitoring:
+  enabled: false

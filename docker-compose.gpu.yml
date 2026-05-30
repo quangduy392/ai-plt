@@ -1,0 +1,53 @@
+version: '3.9'
+
+services:
+  vllm-mock:
+    # Override mock with real vLLM when GPU is available
+    image: vllm/vllm-openai:v0.4.3
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      HUGGING_FACE_HUB_TOKEN: ${HF_TOKEN:-}
+      VLLM_WORKER_MULTIPROC_METHOD: spawn
+    volumes:
+      - vllm_model_cache:/root/.cache/huggingface
+    command: >
+      python -m vllm.entrypoints.openai.api_server
+      --model ${VLLM_MODEL:-meta-llama/Meta-Llama-3.1-8B-Instruct}
+      --host 0.0.0.0
+      --port 8001
+      --tensor-parallel-size ${VLLM_TP_SIZE:-1}
+      --gpu-memory-utilization 0.9
+      --max-model-len ${VLLM_MAX_LEN:-8192}
+      --served-model-name ${VLLM_MODEL:-llama-3.1-8b-instruct}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  worker-training:
+    build:
+      context: ./services/ml-worker
+      dockerfile: Dockerfile
+    command: celery -A worker.celery_app worker --loglevel=info -Q training --concurrency=1
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    depends_on:
+      - redis
+      - api
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  vllm_model_cache:

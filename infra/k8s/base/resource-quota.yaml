@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ai-platform-quota
+  namespace: ai-platform
+spec:
+  hard:
+    requests.cpu: "100"
+    requests.memory: 500Gi
+    limits.cpu: "200"
+    limits.memory: 1000Gi
+    nvidia.com/gpu: "16"
+    pods: "200"
+    services: "50"
+    persistentvolumeclaims: "50"

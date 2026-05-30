@@ -1,0 +1,91 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+*.log
+*.pot
+.DS_Store
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.nuxt/
+dist/
+*.local
+.npm
+.yarn/
+.pnp.*
+.env.production.local
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.*.local
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.project
+.settings/
+*.iml
+*.sublime-project
+*.sublime-workspace
+
+# Docker
+*.dockerignore
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+
+# Terraform
+.terraform/
+.terraform.lock.hcl
+terraform.tfstate
+terraform.tfstate.backup
+*.tfvars
+!*.tfvars.example
+
+# Helm
+charts/
+*.tgz
+
+# ML / Data
+*.pt
+*.bin
+*.gguf
+*.safetensors
+checkpoints/
+runs/
+mlruns/
+wandb/
+
+# MinIO / S3
+.minio/
+
+# OS
+.DS_Store
+Thumbs.db

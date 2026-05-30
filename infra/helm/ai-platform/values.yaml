@@ -1,0 +1,124 @@
+# Tekverse AI Platform - Umbrella Chart Values
+# Comprehensive values for all sub-charts and production settings
+
+global:
+  imageRegistry: registry.tekverse.ai
+  imagePullSecrets:
+    - name: registry-credentials
+  storageClass: "standard"
+
+# API sub-chart overrides
+api:
+  image:
+    repository: registry.tekverse.ai/ai-platform/api
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+  env:
+    APP_ENV: production
+    APP_DEBUG: "false"
+  envFrom:
+    - secretRef:
+        name: ai-platform-api-secrets
+
+# Frontend sub-chart overrides
+frontend:
+  image:
+    repository: registry.tekverse.ai/ai-platform/frontend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  env:
+    NEXT_PUBLIC_API_URL: https://api.ai.tekverse.vn
+    API_INTERNAL_URL: http://api:8000
+    NODE_ENV: production
+
+# vLLM sub-chart (disabled by default, enable for GPU nodes)
+vllm:
+  enabled: false
+  image:
+    repository: vllm/vllm-openai
+    tag: "v0.4.3"
+  model: "meta-llama/Meta-Llama-3.1-8B-Instruct"
+  gpuType: "nvidia-a100"
+  tensorParallelSize: 1
+  gpuMemoryUtilization: "0.9"
+  maxModelLen: 8192
+  replicaCount: 1
+  huggingfaceToken: ""
+  service:
+    type: ClusterIP
+    port: 8001
+  resources:
+    limits:
+      nvidia.com/gpu: 1
+    requests:
+      nvidia.com/gpu: 1
+  storage:
+    modelCacheSize: 200Gi
+    storageClass: ""
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    api:
+      host: api.ai.tekverse.vn
+      paths:
+        - path: /
+          pathType: Prefix
+    frontend:
+      host: ai.tekverse.vn
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: api-tls
+      hosts:
+        - api.ai.tekverse.vn
+    - secretName: frontend-tls
+      hosts:
+        - ai.tekverse.vn
+
+# Monitoring
+monitoring:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: monitoring
+    interval: 30s
+
+# Secrets (should be managed externally via Vault or sealed-secrets)
+secrets:
+  create: false
+  apiSecretName: ai-platform-api-secrets

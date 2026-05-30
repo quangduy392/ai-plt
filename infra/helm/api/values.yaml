@@ -1,0 +1,32 @@
+image:
+  repository: ai-platform/api
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+replicaCount: 2
+
+service:
+  type: ClusterIP
+  port: 8000
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: 2000m
+    memory: 2Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+env:
+  APP_ENV: production
+  APP_DEBUG: "false"
+
+envFrom:
+  - secretRef:
+      name: ai-platform-api-secrets

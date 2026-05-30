@@ -1,0 +1,133 @@
+stages:
+  - lint
+  - test
+  - build
+  - deploy-dev
+  - deploy-prod
+
+variables:
+  REGISTRY: registry.tekverse.ai
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  DOCKER_TLS_CERTDIR: "/certs"
+
+.docker: &docker
+  image: docker:24
+  services:
+    - docker:24-dind
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+
+lint:python:
+  stage: lint
+  image: python:3.11-slim
+  script:
+    - pip install --quiet ruff
+    - ruff check services/api/app/
+  allow_failure: false
+
+lint:frontend:
+  stage: lint
+  image: node:20-alpine
+  script:
+    - cd services/frontend
+    - npm ci --quiet
+    - npm run lint
+
+test:api:
+  stage: test
+  image: python:3.11-slim
+  services:
+    - name: postgres:15-alpine
+      alias: postgres
+      variables:
+        POSTGRES_DB: aiplatform_test
+        POSTGRES_USER: aiplatform
+        POSTGRES_PASSWORD: aiplatform
+    - name: redis:7-alpine
+      alias: redis
+  variables:
+    DATABASE_URL: postgresql+asyncpg://aiplatform:aiplatform@postgres:5432/aiplatform_test
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET_KEY: test-secret-key
+    APP_SECRET_KEY: test-app-secret
+  script:
+    - cd services/api
+    - pip install --quiet -e ".[dev]"
+    - pytest tests/ -v --tb=short --cov=app
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: services/api/coverage.xml
+
+build:api:
+  <<: *docker
+  stage: build
+  only:
+    - main
+    - develop
+    - /^release\/.*/
+  script:
+    - docker build -t $REGISTRY/ai-platform/api:$IMAGE_TAG -t $REGISTRY/ai-platform/api:latest services/api/
+    - docker push $REGISTRY/ai-platform/api:$IMAGE_TAG
+    - docker push $REGISTRY/ai-platform/api:latest
+
+build:frontend:
+  <<: *docker
+  stage: build
+  only:
+    - main
+    - develop
+    - /^release\/.*/
+  script:
+    - docker build -t $REGISTRY/ai-platform/frontend:$IMAGE_TAG -t $REGISTRY/ai-platform/frontend:latest services/frontend/
+    - docker push $REGISTRY/ai-platform/frontend:$IMAGE_TAG
+    - docker push $REGISTRY/ai-platform/frontend:latest
+
+build:ml-worker:
+  <<: *docker
+  stage: build
+  only:
+    - main
+    - develop
+  script:
+    - docker build -t $REGISTRY/ai-platform/ml-worker:$IMAGE_TAG services/ml-worker/
+    - docker push $REGISTRY/ai-platform/ml-worker:$IMAGE_TAG
+
+deploy:dev:
+  stage: deploy-dev
+  image: alpine/helm:3.14
+  only:
+    - develop
+  environment:
+    name: development
+    url: https://dev.ai.tekverse.vn
+  script:
+    - helm upgrade --install ai-platform-dev ./infra/helm/ai-platform/
+      --namespace ai-platform-dev
+      --create-namespace
+      --set api.image.tag=$IMAGE_TAG
+      --set frontend.image.tag=$IMAGE_TAG
+      --values ./infra/helm/ai-platform/values-dev.yaml
+      --timeout 10m
+      --wait
+
+deploy:prod:
+  stage: deploy-prod
+  image: alpine/helm:3.14
+  only:
+    - main
+  when: manual
+  environment:
+    name: production
+    url: https://ai.tekverse.vn
+  script:
+    - helm upgrade --install ai-platform ./infra/helm/ai-platform/
+      --namespace ai-platform
+      --create-namespace
+      --set api.image.tag=$IMAGE_TAG
+      --set frontend.image.tag=$IMAGE_TAG
+      --values ./infra/helm/ai-platform/values-prod.yaml
+      --timeout 15m
+      --wait

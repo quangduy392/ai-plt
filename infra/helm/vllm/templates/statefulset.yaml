@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-vllm
+spec:
+  serviceName: {{ .Release.Name }}-vllm
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+    spec:
+      nodeSelector:
+        gpu-type: {{ .Values.gpuType | quote }}
+        node-pool: "gpu-inference"
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: vllm
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command:
+            - python
+            - -m
+            - vllm.entrypoints.openai.api_server
+          args:
+            - --model={{ .Values.model }}
+            - --host=0.0.0.0
+            - --port=8001
+            - --tensor-parallel-size={{ .Values.tensorParallelSize }}
+            - --gpu-memory-utilization={{ .Values.gpuMemoryUtilization }}
+            - --max-model-len={{ .Values.maxModelLen }}
+          env:
+            {{- if .Values.huggingfaceToken }}
+            - name: HUGGING_FACE_HUB_TOKEN
+              value: {{ .Values.huggingfaceToken | quote }}
+            {{- end }}
+          ports:
+            - containerPort: 8001
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: model-cache
+              mountPath: /root/.cache/huggingface
+  volumeClaimTemplates:
+    - metadata:
+        name: model-cache
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.storage.storageClass }}
+        storageClassName: {{ .Values.storage.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.storage.modelCacheSize }}

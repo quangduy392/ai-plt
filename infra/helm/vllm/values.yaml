@@ -1,0 +1,27 @@
+image:
+  repository: vllm/vllm-openai
+  tag: "v0.4.3"
+
+model: "meta-llama/Meta-Llama-3.1-8B-Instruct"
+gpuType: "nvidia-a100"
+gpuCount: 1
+tensorParallelSize: 1
+gpuMemoryUtilization: "0.9"
+maxModelLen: 8192
+replicaCount: 1
+
+huggingfaceToken: ""
+
+service:
+  type: ClusterIP
+  port: 8001
+
+resources:
+  limits:
+    nvidia.com/gpu: 1
+  requests:
+    nvidia.com/gpu: 1
+
+storage:
+  modelCacheSize: 200Gi
+  storageClass: ""
